@@ -5,7 +5,7 @@ import { Band } from "./client/band";
 export default function contribute(client: PluginClientContext) {
   const offs = [
     client.addComposerPillItem({ id: "band", title: "hs-dev band", Component: Band }),
-    client.addWorkspaceRowBadgeItem({ id: "cache", title: "hs-dev prompt cache", icon: "hourglass", Component: CacheBadge }),
+    client.addWorkspaceRowBadgeItem({ id: "cache", title: "hs-dev prompt cache", icon: "Snowflake", Component: CacheBadge }),
   ];
   return () => {
     for (const off of offs) off();

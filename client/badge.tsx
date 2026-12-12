@@ -5,7 +5,7 @@ import { useMemo } from "react";
 import { readBandRpc, workspaceCacheBadge } from "../shared/band.ts";
 import { bandQuery, useNow } from "./band.tsx";
 
-// No icon: the app ships only some Lucide icons and not "snowflake", so the emoji goes in the label.
+// The 🧊 in the label rather than an icon: the same mark as the composer pill.
 // The soonest live prompt cache among the workspace's Claude agents, on its sidebar row. The
 // queries share the composer pill's cache key, so an open agent is not read twice.
 export function CacheBadge({ workspaceId, host }: PluginWorkspaceRowBadgeItemProps) {

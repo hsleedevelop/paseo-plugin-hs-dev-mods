@@ -29,7 +29,7 @@ export function useNow(): number {
   return now;
 }
 
-function toneColors({ colors }: PluginComposerPillItemProps["theme"]): Record<Tone, string> {
+export function toneColors({ colors }: PluginComposerPillItemProps["theme"]): Record<Tone, string> {
   return {
     default: colors.foreground,
     muted: colors.foregroundMuted,
@@ -124,7 +124,7 @@ function BandDetail({ agentId, theme }: PluginComposerPillPopoverProps) {
   );
 }
 
-const styles = StyleSheet.create({
+export const styles = StyleSheet.create({
   band: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 14, height: 36, justifyContent: "center" },
   line: { fontSize: 13 },
   detail: { padding: 12, gap: 6, minWidth: 260 },

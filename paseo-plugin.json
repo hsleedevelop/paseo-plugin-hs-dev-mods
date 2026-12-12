@@ -1,7 +1,7 @@
 {
   "id": "hs-dev-band",
   "name": "hs-dev band",
-  "description": "hs-dev 모드의 프롬프트 밴드(계정 · 캐시 카운트다운 · ctx · compact 잔량)와 캐시 적중률·비용을 agent composer 위 pill로 보여주고, 사이드바 캐시 배지와 만료 임박 알림을 더합니다.",
+  "description": "hs-dev 모드의 프롬프트 밴드(계정 · 캐시 카운트다운 · ctx · compact 잔량)와 캐시 적중률·비용을 agent composer 위 pill로 보여주고, 사이드바 캐시 배지와 만료 임박 알림, 턴마다 hs-router의 라우팅·skill 결정 한 줄을 대화에 붙입니다.",
   "requirements": {
     "paseo": ">=0.21.1"
   }

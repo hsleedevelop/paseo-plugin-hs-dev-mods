@@ -12,11 +12,23 @@ export const modSnapshot = z.object({
   compact: z.object({ text: z.string(), color: z.enum(["red", "yellow"]).optional() }).nullable(),
 });
 export type ModSnapshot = z.infer<typeof modSnapshot>;
+export type ModCache = NonNullable<ModSnapshot["cache"]>;
+
+// Paseo's own provider-formatted rows, such as "Cache (last turn)" and "Cost".
+export const metric = z.object({
+  label: z.string(),
+  value: z.string(),
+  tone: z.enum(["default", "ok", "warning", "danger"]).optional(),
+});
+export type Metric = z.infer<typeof metric>;
 
 export const bandState = z.object({
   isClaude: z.boolean(),
   ctx: z.object({ used: z.number(), max: z.number() }).nullable(),
   mod: modSnapshot.nullable(),
+  // The user wrote after the mod's last write and the turn is over: the mod stopped publishing.
+  stale: z.boolean(),
+  metrics: z.array(metric),
 });
 export type BandState = z.infer<typeof bandState>;
 
@@ -26,31 +38,77 @@ export const readBandRpc = defineRpc({
   output: bandState,
 });
 
-export type Tone = "default" | "accent" | "warning" | "danger";
+export type Tone = "default" | "muted" | "accent" | "warning" | "danger";
 export type BandPart = { text: string; tone: Tone; bold?: boolean };
 
-// The same items, wording and thresholds as the mod's terminal band.
+export function cacheLeft(cache: ModCache, now: number): number {
+  return cache.anchorAt + cache.ttlMs - now;
+}
+
+// The mod's terminal band turns yellow under 20% of the TTL.
+function cacheTone(cache: ModCache, left: number): Tone {
+  return left <= 0 ? "danger" : left < cache.ttlMs * 0.2 ? "warning" : "accent";
+}
+
+export function staleSnapshot(mod: ModSnapshot | null, running: boolean, lastUserMessageAt: string | null): boolean {
+  if (!mod || running || !lastUserMessageAt) return false;
+  return Date.parse(lastUserMessageAt) > mod.writtenAt;
+}
+
+// The mod's four items in its order and wording, then Paseo's cache hit and cost.
 export function bandParts(state: BandState, now: number): BandPart[] {
   const parts: BandPart[] = [];
-  const { mod, ctx } = state;
-  if (mod?.account) parts.push({ text: mod.account, tone: "default", bold: true });
+  const { mod, ctx, stale } = state;
+  const dim = (tone: Tone): Tone => (stale ? "muted" : tone);
+  if (mod?.account) parts.push({ text: mod.account, tone: dim("default"), bold: true });
   if (mod?.cache) {
-    const left = mod.cache.anchorAt + mod.cache.ttlMs - now;
-    if (left <= 0) parts.push({ text: "🧊 cache expired", tone: "danger" });
-    else
-      parts.push({
-        text: `🧊 cache ${Math.ceil(left / 60_000)}m left`,
-        tone: left < mod.cache.ttlMs * 0.2 ? "warning" : "accent",
-      });
+    const left = cacheLeft(mod.cache, now);
+    const text = left <= 0 ? "🧊 cache expired" : `🧊 cache ${Math.ceil(left / 60_000)}m left`;
+    parts.push({ text, tone: dim(cacheTone(mod.cache, left)) });
   }
   if (ctx && ctx.max > 0) {
     parts.push({ text: `ctx ${short(ctx.used)} (${Math.round((ctx.used / ctx.max) * 100)}%)`, tone: "default" });
   }
   if (mod?.compact) {
     const tone = mod.compact.color === "red" ? "danger" : mod.compact.color === "yellow" ? "warning" : "default";
-    parts.push({ text: mod.compact.text, tone });
+    parts.push({ text: mod.compact.text, tone: dim(tone) });
   }
+  const hit = state.metrics.find((m) => m.label.startsWith("Cache"));
+  if (hit) parts.push({ text: `hit ${hit.value}`, tone: metricTone(hit.tone) });
+  const cost = state.metrics.find((m) => m.label === "Cost");
+  if (cost) parts.push({ text: cost.value, tone: "default" });
+  if (stale) parts.push({ text: "mod stale", tone: "warning" });
   return parts;
+}
+
+export function metricTone(tone: Metric["tone"]): Tone {
+  return tone === "warning" ? "warning" : tone === "danger" ? "danger" : "default";
+}
+
+// A workspace's sidebar badge: the soonest live cache among its Claude agents. Expired ones are
+// left out, or every old workspace would stay red.
+export function workspaceCacheBadge(
+  states: readonly (BandState | undefined)[],
+  now: number,
+): { label: string; tone: "info" | "warning" } | null {
+  let soonest: { cache: ModCache; left: number } | null = null;
+  for (const state of states) {
+    const cache = state?.mod?.cache;
+    if (!cache || state.stale) continue;
+    const left = cacheLeft(cache, now);
+    if (left > 0 && (!soonest || left < soonest.left)) soonest = { cache, left };
+  }
+  if (!soonest) return null;
+  return {
+    label: `${Math.ceil(soonest.left / 60_000)}m`,
+    tone: soonest.left < soonest.cache.ttlMs * 0.2 ? "warning" : "info",
+  };
+}
+
+// When to notify that an idle agent's cache is about to expire: the mod's own warn point. Only the
+// 1h TTL: a 5m cache would notify after nearly every turn left unanswered for 4 minutes.
+export function alertAt(cache: ModCache): number | null {
+  return cache.ttl === "1h" ? cache.anchorAt + cache.ttlMs - cache.warnMs : null;
 }
 
 export function short(n: number): string {

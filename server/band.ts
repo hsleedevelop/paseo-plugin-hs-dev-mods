@@ -1,7 +1,10 @@
+import type { PluginHandlerContext } from "@getpaseo/plugin/server";
 import { readFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { modSnapshot, type ModSnapshot } from "../shared/band.ts";
+import { modSnapshot, staleSnapshot, type BandState, type ModSnapshot } from "../shared/band.ts";
+
+type Paseo = PluginHandlerContext["paseo"];
 
 function configDir(): string {
   return process.env.CLAUDE_CONFIG_DIR ?? join(homedir(), ".claude");
@@ -17,4 +20,24 @@ export async function readModSnapshot(sessionId: string): Promise<ModSnapshot | 
   } catch {
     return null;
   }
+}
+
+const NONE: BandState = { isClaude: false, ctx: null, mod: null, stale: false, metrics: [] };
+
+// ctx and Paseo's metrics for any provider; the mod's figures for Claude only.
+export async function readBand(paseo: Paseo, agentId: string): Promise<{ state: BandState; running: boolean }> {
+  const agent = (await paseo.agents.ref(agentId).refresh())?.agent;
+  if (!agent) return { state: NONE, running: false };
+  const running = agent.status === "running";
+  const usage = agent.lastUsage;
+  const ctx =
+    usage?.contextWindowUsedTokens != null && usage.contextWindowMaxTokens
+      ? { used: usage.contextWindowUsedTokens, max: usage.contextWindowMaxTokens }
+      : null;
+  const metrics = agent.sessionMetrics ?? [];
+  const isClaude = agent.provider === "claude";
+  const sessionId = isClaude ? agent.persistence?.sessionId : undefined;
+  const mod = sessionId ? await readModSnapshot(sessionId) : null;
+  const stale = staleSnapshot(mod, running, agent.lastUserMessageAt ?? null);
+  return { state: { isClaude, ctx, mod, stale, metrics }, running };
 }

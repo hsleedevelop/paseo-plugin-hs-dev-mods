@@ -27,7 +27,15 @@ function detailRows(turn: RouterTurn): Row[] {
     rows.push({
       key: "directive",
       label: "Directive",
-      value: main.directed ? `sent: ${main.directed}` : main.predecided ? `left out (${main.predecided})` : "none (inline)",
+      value: main.directed
+        ? `sent: ${main.directed}`
+        : main.predecided
+          ? `left out (${main.predecided})`
+          : d?.dispatch && d.dispatch !== "inline"
+            ? // hs-router drops a non-inline answer only under minDispatchConfidence; the plugin
+              // can't read the setting, so it names the default.
+              `none: ${d.dispatch}${conf(d.dispatchConfidence)} under the bar (0.6 by default)`
+            : "none (inline)",
       tone: main.directed ? "accent" : "muted",
     });
     if (main.model) rows.push({ key: "ran", label: "Ran at", value: `${main.model} / ${main.effort ?? "default"}` });

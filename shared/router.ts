@@ -65,6 +65,9 @@ export const routerTurn = z.object({
   main: mainRecord.nullable(),
   skill: skillRecord.nullable(),
   spawns: z.array(spawnRecord),
+  // Skills the main loop called with the Skill tool this turn, from Claude's transcript. Absent on
+  // rows written before it was read.
+  invoked: z.array(z.string()).optional(),
 });
 export type RouterTurn = z.infer<typeof routerTurn>;
 
@@ -96,6 +99,44 @@ export function turnRows(texts: readonly string[], since: number): RouterTurn {
   return turn;
 }
 
+// Skills run in a Claude transcript (one JSON line per entry) since `since` (ms): the model's Skill
+// tool calls and the ones the user typed as /name. A typed command counts only when the next user
+// entry is the skill's body ("Base directory for this skill"), which leaves out built-ins like
+// /clear. Sub-agent entries (isSidechain) are not the main loop's; a line cut short is skipped.
+type Entry = { type?: string; isSidechain?: boolean; isMeta?: boolean; timestamp?: string; message?: { content?: unknown } };
+const textOf = (content: unknown): string =>
+  typeof content === "string"
+    ? content
+    : Array.isArray(content)
+      ? content.map((c: { type?: string; text?: unknown }) => (c?.type === "text" && typeof c.text === "string" ? c.text : "")).join("")
+      : "";
+
+export function invokedSkills(text: string, since: number): string[] {
+  const out: string[] = [];
+  let typed: string | null = null;
+  for (const line of text.split("\n")) {
+    if (!line.includes('"user"') && !line.includes('"Skill"')) continue;
+    let row: Entry;
+    try {
+      row = JSON.parse(line) as Entry;
+    } catch {
+      continue; // cut short
+    }
+    if (row.isSidechain || !(Date.parse(row.timestamp ?? "") >= since)) continue;
+    const content = row.message?.content;
+    if (row.type === "assistant" && Array.isArray(content)) {
+      for (const c of content as { type?: string; name?: string; input?: { skill?: unknown } }[]) {
+        if (c?.type === "tool_use" && c.name === "Skill" && typeof c.input?.skill === "string") out.push(c.input.skill);
+      }
+    }
+    if (row.type !== "user") continue;
+    const body = textOf(content);
+    if (typed && row.isMeta && body.startsWith("Base directory for this skill")) out.push(typed);
+    typed = row.isMeta ? null : (/<command-name>\/([^<\s]+)<\/command-name>/.exec(body)?.[1] ?? null);
+  }
+  return out;
+}
+
 export function ranOn(turn: RouterTurn): boolean {
   return !!(turn.main || turn.skill || turn.spawns.length > 0);
 }
@@ -108,7 +149,9 @@ export function effortName(score: number): string {
 
 export function turnParts(turn: RouterTurn): BandPart[] {
   const parts: BandPart[] = [{ text: "router", tone: "muted", bold: true }];
-  if (!ranOn(turn)) return [...parts, { text: "did not run this turn", tone: "warning" }];
+  const invoked = turn.invoked ?? [];
+  const ran: BandPart[] = invoked.length > 0 ? [{ text: `ran ${invoked.map((s) => `/${s}`).join(", ")}`, tone: "accent" }] : [];
+  if (!ranOn(turn)) return [...parts, { text: "did not run this turn", tone: "warning" }, ...ran];
   const { main } = turn;
   const d = main?.decision;
   if (main && !d) parts.push({ text: `no answer (${main.jev?.outcome ?? "unknown"})`, tone: "warning" });
@@ -121,8 +164,11 @@ export function turnParts(turn: RouterTurn): BandPart[] {
     else parts.push({ text: main.predecided ? "inline (preset)" : "inline", tone: "default" });
   }
   if (turn.skill) {
-    parts.push(turn.skill.skill ? { text: `/${turn.skill.skill}`, tone: "accent" } : { text: "no skill", tone: "muted" });
+    // "no skill" is the suggestion; beside a skill that ran it would read as a contradiction.
+    if (turn.skill.skill) parts.push({ text: `/${turn.skill.skill}`, tone: "accent" });
+    else if (ran.length === 0) parts.push({ text: "no skill", tone: "muted" });
   }
+  parts.push(...ran);
   if (turn.spawns.length > 0) parts.push({ text: `${turn.spawns.length} sub`, tone: "default" });
   return parts;
 }

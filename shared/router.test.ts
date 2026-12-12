@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { effortName, ranOn, turnParts, turnRows } from "./router.ts";
+import { effortName, invokedSkills, ranOn, turnParts, turnRows } from "./router.ts";
 
 const decision = { tier: "fast", confidence: 0.28, effort: 0.5, effortConfidence: 0.48, risky: 0.39, dispatch: "inline", dispatchConfidence: 0.95 };
 const at = (s: number) => new Date(Date.UTC(2026, 11, 12, 5, 0, s)).toISOString();
@@ -44,4 +44,35 @@ test("a decision with no confidences still parses", () => {
 
 test("effort score matches hs-router's rounding", () => {
   assert.deepEqual([0.01, 0.5, 1.73, 2.6, 4].map(effortName), ["low", "medium", "high", "xhigh", "xhigh"]);
+});
+
+const call = (s: number, name: string, extra: object = {}) =>
+  JSON.stringify({ type: "assistant", isSidechain: false, timestamp: at(s), message: { content: [{ type: "tool_use", name: "Skill", input: { skill: name } }] }, ...extra });
+
+test("skills run: main loop Skill calls since the turn began", () => {
+  const text = [call(0, "old"), call(10, "a"), call(11, "sub", { isSidechain: true }), call(12, "b"), '{"type":"assistant","Skill'].join("\n");
+  assert.deepEqual(invokedSkills(text, Date.parse(at(5))), ["a", "b"]);
+});
+
+const user = (s: number, content: string, isMeta?: boolean) => JSON.stringify({ type: "user", isSidechain: false, isMeta, timestamp: at(s), message: { content } });
+
+test("skills run: a typed /skill counts, a built-in command does not", () => {
+  const text = [
+    user(10, "<command-message>deck</command-message>\n<command-name>/deck</command-name>"),
+    user(10, "Base directory for this skill: /x/deck\n\n# Deck", true),
+    user(11, "<command-name>/clear</command-name>"),
+    user(12, "hello"),
+    call(13, "c"),
+  ].join("\n");
+  assert.deepEqual(invokedSkills(text, Date.parse(at(5))), ["deck", "c"]);
+});
+
+test("the line: a skill that ran replaces 'no skill'", () => {
+  const turn = turnRows([[main(0), skill(0, null)].join("\n")], 0);
+  const text = (t: typeof turn) => turnParts(t).map((p) => p.text).join(" · ");
+  assert.match(text(turn), /no skill/);
+  const ran = text({ ...turn, invoked: ["x:y"] });
+  assert.match(ran, /ran \/x:y/);
+  assert.doesNotMatch(ran, /no skill/);
+  assert.match(text({ main: null, skill: null, spawns: [], invoked: ["z"] }), /did not run this turn · ran \/z/);
 });

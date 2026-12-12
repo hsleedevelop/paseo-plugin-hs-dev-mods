@@ -45,10 +45,14 @@ function detailRows(turn: RouterTurn): Row[] {
     }
   }
   if (skill) {
-    rows.push({ key: "skill", label: "Skill", value: skill.skill ? `/${skill.skill}` : "none", tone: skill.skill ? "accent" : "muted" });
+    rows.push({ key: "skill", label: "Skill suggested", value: skill.skill ? `/${skill.skill}` : "none", tone: skill.skill ? "accent" : "muted" });
     if (skill.reason) rows.push({ key: "skillWhy", label: "Skill reason", value: skill.reason });
     const how = [skill.backend, skill.candidates != null ? `${skill.candidates} candidates` : null, skill.ms != null ? `${skill.ms}ms` : null];
     rows.push({ key: "skillHow", label: "Skill pick", value: how.filter(Boolean).join(", "), tone: "muted" });
+  }
+  const invoked = turn.invoked ?? [];
+  if (invoked.length > 0) {
+    rows.push({ key: "invoked", label: "Skills run", value: invoked.map((s) => `/${s}`).join(", "), tone: "accent" });
   }
   for (const [i, s] of turn.spawns.entries()) {
     const to = s.changed ?? s.named ?? s.model ?? "inherited";

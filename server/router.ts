@@ -2,7 +2,7 @@ import type { PluginHandlerContext, PluginServerContext } from "@getpaseo/plugin
 import { readdir, readFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { ROUTER_TURN_KIND, turnRows } from "../shared/router.ts";
+import { invokedSkills, ROUTER_TURN_KIND, turnRows } from "../shared/router.ts";
 
 type Paseo = PluginHandlerContext["paseo"];
 
@@ -27,6 +27,13 @@ async function sessionFiles(sessionId: string): Promise<string[]> {
   }
 }
 
+// Claude's transcript for the session: <config>/projects/<cwd, every non-alphanumeric as ->/<id>.jsonl.
+async function transcript(cwd: string, sessionId: string): Promise<string> {
+  const config = process.env.CLAUDE_CONFIG_DIR ?? join(homedir(), ".claude");
+  const slug = cwd.replace(/[^A-Za-z0-9]/g, "-");
+  return readFile(join(config, "projects", slug, `${sessionId}.jsonl`), "utf8").catch(() => "");
+}
+
 async function appendTurn(paseo: Paseo, agentId: string, startedAt: number): Promise<void> {
   const agent = (await paseo.agents.ref(agentId).refresh())?.agent;
   const sessionId = agent?.persistence?.sessionId;
@@ -36,6 +43,8 @@ async function appendTurn(paseo: Paseo, agentId: string, startedAt: number): Pro
   // Say nothing rather than mark every turn of a session it was never meant for.
   if (files.length === 0) return;
   const turn = turnRows(files, startedAt - LEAD_MS);
+  // The transcript is written by the same process as the turn, so no lead is needed.
+  turn.invoked = invokedSkills(await transcript(agent.cwd, sessionId), startedAt);
   await paseo.agents.ref(agentId).timeline.append({
     type: "plugin",
     id: `${ROUTER_TURN_KIND}:${agentId}:${startedAt}`,

@@ -55,7 +55,8 @@ export function staleSnapshot(mod: ModSnapshot | null, running: boolean, lastUse
   return Date.parse(lastUserMessageAt) > mod.writtenAt;
 }
 
-// The mod's four items in its order and wording, then Paseo's cache hit and cost.
+// The mod's items in its order, shortened for the pill, with Paseo's cache hit beside the cache and
+// its cost last.
 export function bandParts(state: BandState, now: number): BandPart[] {
   const parts: BandPart[] = [];
   const { mod, ctx, stale } = state;
@@ -63,18 +64,18 @@ export function bandParts(state: BandState, now: number): BandPart[] {
   if (mod?.account) parts.push({ text: mod.account, tone: dim("default"), bold: true });
   if (mod?.cache) {
     const left = cacheLeft(mod.cache, now);
-    const text = left <= 0 ? "🧊 cache expired" : `🧊 cache ${Math.ceil(left / 60_000)}m left`;
+    const text = left <= 0 ? "🧊 expired" : `🧊 ${Math.ceil(left / 60_000)}m left`;
     parts.push({ text, tone: dim(cacheTone(mod.cache, left)) });
   }
+  const hit = state.metrics.find((m) => m.label.startsWith("Cache"));
+  if (hit) parts.push({ text: `hit ${hit.value}`, tone: metricTone(hit.tone) });
   if (ctx && ctx.max > 0) {
     parts.push({ text: `ctx ${short(ctx.used)} (${Math.round((ctx.used / ctx.max) * 100)}%)`, tone: "default" });
   }
   if (mod?.compact) {
     const tone = mod.compact.color === "red" ? "danger" : mod.compact.color === "yellow" ? "warning" : "default";
-    parts.push({ text: mod.compact.text, tone: dim(tone) });
+    parts.push({ text: mod.compact.text.replace(/^compact\b/, "cpt"), tone: dim(tone) });
   }
-  const hit = state.metrics.find((m) => m.label.startsWith("Cache"));
-  if (hit) parts.push({ text: `hit ${hit.value}`, tone: metricTone(hit.tone) });
   const cost = state.metrics.find((m) => m.label === "Cost");
   if (cost) parts.push({ text: cost.value, tone: "default" });
   if (stale) parts.push({ text: "mod stale", tone: "warning" });

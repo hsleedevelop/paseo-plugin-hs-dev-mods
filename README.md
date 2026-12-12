@@ -1,9 +1,9 @@
 # hs-dev band (Paseo plugin)
 
-A pill above an agent's composer in [Paseo](https://paseo.sh): account, prompt cache countdown, context fill, auto-compact headroom, last turn's cache hit and session cost.
+A pill above an agent's composer in [Paseo](https://paseo.sh): account, prompt cache countdown, last turn's cache hit, context fill, auto-compact headroom and session cost.
 
 ```
-FA · 🧊 cache 60m left · ctx 81K (8%) · compact 92% left · hit 91% · $0.78
+FA · 🧊 60m left · hit 91% · ctx 81K (8%) · cpt 92% left · $0.78
 ```
 
 - **ctx** comes from Paseo itself (`lastUsage`), so it shows for any agent, Claude or not. **hit** (last turn's cache hit) and **cost** (the session's total) are Paseo's own `sessionMetrics` rows, shown when the provider reports them; so far only Claude does.

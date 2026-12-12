@@ -1,0 +1,8 @@
+{
+  "id": "hs-dev-band",
+  "name": "hs-dev band",
+  "description": "hs-dev 모드의 프롬프트 위 밴드(계정 · 캐시 카운트다운 · ctx · compact 잔량)를 Claude agent 채팅 하단에 보여줍니다.",
+  "requirements": {
+    "paseo": ">=0.21.1"
+  }
+}

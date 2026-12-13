@@ -17,7 +17,7 @@ FA · 🧊 60m left · hit 91% · ctx 81K (8%) · cpt 92% left · $0.78
 
 ## Install
 
-Needs Paseo 0.21.1 or newer.
+Needs Paseo 0.21.0 or newer.
 
 ```bash
 git clone https://github.com/hsleedevelop/paseo-plugin-hs-dev-mods

@@ -47,7 +47,7 @@ export function cacheLeft(cache: ModCache, now: number): number {
 
 // The mod's terminal band turns yellow under 20% of the TTL.
 function cacheTone(cache: ModCache, left: number): Tone {
-  return left <= 0 ? "danger" : left < cache.ttlMs * 0.2 ? "warning" : "accent";
+  return left < cache.ttlMs * 0.2 ? "warning" : "accent";
 }
 
 export function staleSnapshot(mod: ModSnapshot | null, running: boolean, lastUserMessageAt: string | null): boolean {
@@ -62,10 +62,10 @@ export function bandParts(state: BandState, now: number): BandPart[] {
   const { mod, ctx, stale } = state;
   const dim = (tone: Tone): Tone => (stale ? "muted" : tone);
   if (mod?.account) parts.push({ text: mod.account, tone: dim("default"), bold: true });
-  if (mod?.cache) {
-    const left = cacheLeft(mod.cache, now);
-    const text = left <= 0 ? "🧊 expired" : `🧊 ${Math.ceil(left / 60_000)}m left`;
-    parts.push({ text, tone: dim(cacheTone(mod.cache, left)) });
+  // An expired cache drops out of the pill; the detail sheet still says so.
+  const left = mod?.cache ? cacheLeft(mod.cache, now) : 0;
+  if (mod?.cache && left > 0) {
+    parts.push({ text: `🧊 ${Math.ceil(left / 60_000)}m`, tone: dim(cacheTone(mod.cache, left)) });
   }
   const hit = state.metrics.find((m) => m.label.startsWith("Cache"));
   if (hit) parts.push({ text: `hit ${hit.value}`, tone: metricTone(hit.tone) });
@@ -74,7 +74,7 @@ export function bandParts(state: BandState, now: number): BandPart[] {
   }
   if (mod?.compact) {
     const tone = mod.compact.color === "red" ? "danger" : mod.compact.color === "yellow" ? "warning" : "default";
-    parts.push({ text: mod.compact.text.replace(/^compact\b/, "cpt"), tone: dim(tone) });
+    parts.push({ text: mod.compact.text.replace(/^compact\b/, "cpt").replace(/ left$/, ""), tone: dim(tone) });
   }
   const cost = state.metrics.find((m) => m.label === "Cost");
   if (cost) parts.push({ text: cost.value, tone: "default" });

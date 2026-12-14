@@ -21,15 +21,15 @@ const state = (anchorAt: number, extra: Partial<BandState> = {}): BandState => (
 test("the mod's items, shortened for the pill", () => {
   assert.deepEqual(
     bandParts(state(0), 60_000).map((p) => p.text),
-    ["FA", "🧊 59m left", "ctx 162K (16%)", "cpt 83% left"],
+    ["FA", "🧊 59m", "ctx 162K (16%)", "cpt 83%"],
   );
 });
 
-test("cache tone: accent, warning under 20% left, danger once expired", () => {
+test("cache tone: accent, warning under 20% left, dropped once expired", () => {
   const cache = (now: number) => bandParts(state(0), now)[1];
   assert.equal(cache(60_000).tone, "accent");
   assert.equal(cache(50 * 60_000).tone, "warning");
-  assert.deepEqual(cache(3_600_000), { text: "🧊 expired", tone: "danger" });
+  assert.deepEqual(cache(3_600_000), { text: "ctx 162K (16%)", tone: "default" });
 });
 
 test("without the mod only ctx shows", () => {
@@ -43,7 +43,7 @@ test("hit sits right after the cache item, cost last", () => {
   const metrics = [{ label: "Cache (last turn)", value: "98%" }, { label: "Cost", value: "$4.23" }];
   assert.deepEqual(
     bandParts(state(0, { metrics }), 60_000).map((p) => p.text),
-    ["FA", "🧊 59m left", "hit 98%", "ctx 162K (16%)", "cpt 83% left", "$4.23"],
+    ["FA", "🧊 59m", "hit 98%", "ctx 162K (16%)", "cpt 83%", "$4.23"],
   );
 });
 

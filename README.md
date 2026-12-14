@@ -3,12 +3,12 @@
 A pill above an agent's composer in [Paseo](https://paseo.sh): account, prompt cache countdown, last turn's cache hit, context fill, auto-compact headroom and session cost.
 
 ```
-FA · 🧊 60m left · hit 91% · ctx 81K (8%) · cpt 92% left · $0.78
+FA · 🧊 60m · hit 91% · ctx 81K (8%) · cpt 92% · $0.78
 ```
 
 - **ctx** comes from Paseo itself (`lastUsage`), so it shows for any agent, Claude or not. **hit** (last turn's cache hit) and **cost** (the session's total) are Paseo's own `sessionMetrics` rows, shown when the provider reports them; so far only Claude does.
 - **Account, cache and compact** come from the hs-dev Claude Code mod (0.6.0 or newer), which writes `<CLAUDE_CONFIG_DIR or ~/.claude>/hs-dev/paseo-band/<session id>.json`. Without the mod, the pill shows Paseo's items alone.
-- The cache item turns yellow under 20% of its TTL left and red once expired.
+- The cache item turns yellow under 20% of its TTL left and drops out of the pill once expired.
 - **mod stale**: the user wrote after the mod's last write and the turn is over, so the mod stopped publishing. Its items turn grey.
 - **Tap the pill** for details: cache TTL, last request and expiry time, every Paseo metric, and the snapshot's age.
 - **Sidebar badge**: each workspace row shows the soonest live cache among its Claude agents (🧊 `12m`), yellow under 20% left. Toggle it in the sidebar's Show menu.
